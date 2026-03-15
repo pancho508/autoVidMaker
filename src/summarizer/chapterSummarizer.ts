@@ -1,9 +1,17 @@
 import OpenAI from 'openai';
 import logger from '../utils/logger.js';
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// Lazy-load the OpenAI client to allow dotenv.config() to run first
+let client: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (!client) {
+    client = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return client;
+}
 
 export interface SummaryResult {
   summary: string;
@@ -57,7 +65,7 @@ export async function summarizeChapter(chapterText: string): Promise<SummaryResu
     
     const prompt = CHAPTER_SUMMARY_PROMPT.replace('{CHAPTER_TEXT}', chapterText);
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {
@@ -103,7 +111,7 @@ export async function summarizeBook(summaries: string[]): Promise<SummaryResult>
     const summariesText = summaries.map((s, i) => `Chapter ${i + 1}:\n${s}`).join('\n\n');
     const prompt = BOOK_SUMMARY_PROMPT.replace('{SUMMARIES}', summariesText);
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {
@@ -157,7 +165,7 @@ Requirements:
 
 Return only the titles, one per line, without numbering.`;
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {

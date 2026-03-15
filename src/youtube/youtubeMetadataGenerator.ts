@@ -1,7 +1,15 @@
 import OpenAI from 'openai';
 import logger from '../utils/logger.js';
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+// Lazy-load the OpenAI client to allow dotenv.config() to run first
+let client: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (!client) {
+    client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return client;
+}
 
 export interface YouTubeMetadata {
   titles: string[];
@@ -64,7 +72,7 @@ export async function generateYouTubeTitles(
       .replace('{BOOK_TITLE}', bookTitle)
       .replace('{SUMMARY}', summary.substring(0, 200));
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {
@@ -105,7 +113,7 @@ export async function generateYouTubeDescription(
       .replace('{AUTHOR}', author)
       .replace('{SUMMARY}', summary);
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {
@@ -147,7 +155,7 @@ export async function generateYouTubeTags(
       .replace('{BOOK_TITLE}', bookTitle)
       .replace('{CATEGORY}', category);
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {

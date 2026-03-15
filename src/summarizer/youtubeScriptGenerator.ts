@@ -2,9 +2,17 @@ import OpenAI from 'openai';
 import { YouTubeScript } from '../models/script.js';
 import logger from '../utils/logger.js';
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// Lazy-load the OpenAI client to allow dotenv.config() to run first
+let client: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (!client) {
+    client = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return client;
+}
 
 const SCRIPT_GENERATION_PROMPT = `You are an expert YouTube video script writer. Create an engaging YouTube script for a book summary video based on this book summary:
 
@@ -70,7 +78,7 @@ export async function generateYouTubeScript(
       .replace('{BOOK_SUMMARY}', bookSummary)
       .replace('{KEY_POINTS}', keyPointsText);
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {

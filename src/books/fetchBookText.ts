@@ -84,23 +84,67 @@ export async function extractTextFromEPUB(filePath: string): Promise<string> {
   try {
     logger.info({ filePath }, 'Extracting text from EPUB');
     
-    // Dynamically import epub-parser
-    const EPUBParser = (await import('epub-parser')).default;
+    // EPUB is a ZIP file - extract it manually
+    const { promisify } = await import('util');
+    const { exec } = await import('child_process');
+    const execAsync = promisify(exec);
     
-    const epub = await EPUBParser.open(filePath);
-    const chapters = await epub.getChapters();
+    // Create temp directory for extraction
+    const tempDir = path.join(__dirname, '..', '..', 'temp', 'epub-' + Date.now());
+    fs.mkdirSync(tempDir, { recursive: true });
     
-    const contentArray: string[] = [];
-    for (const chapter of chapters) {
-      const html = chapter.getHtmlContent();
-      // Simple HTML to text conversion
-      const text = html.replace(/<[^>]*>/g, '').trim();
-      if (text) contentArray.push(text);
+    try {
+      // Unzip the EPUB file
+      await execAsync(`unzip -q "${filePath}" -d "${tempDir}"`);
+      
+      // Look for content files - they're typically in a "Text" or "text" directory
+      let contentDir = path.join(tempDir, 'OEBPS', 'Text');
+      if (!fs.existsSync(contentDir)) {
+        contentDir = path.join(tempDir, 'OEBPS', 'text');
+      }
+      if (!fs.existsSync(contentDir)) {
+        contentDir = path.join(tempDir, 'OEBPS');
+      }
+      
+      const contentArray: string[] = [];
+      
+      // Try to find and read HTML/XHTML files
+      if (fs.existsSync(contentDir)) {
+        const files = fs.readdirSync(contentDir);
+        for (const file of files) {
+          if (file.endsWith('.html') || file.endsWith('.xhtml')) {
+            const filePath = path.join(contentDir, file);
+            const content = fs.readFileSync(filePath, 'utf-8');
+            // Simple HTML to text conversion
+            const text = content
+              .replace(/<[^>]*>/g, '')
+              .replace(/&nbsp;/g, ' ')
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&amp;/g, '&')
+              .trim();
+            if (text) contentArray.push(text);
+          }
+        }
+      }
+      
+      // Cleanup temp directory
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      
+      if (contentArray.length === 0) {
+        throw new Error('No content extracted from EPUB');
+      }
+      
+      const fullText = contentArray.join('\n\n');
+      logger.info({ filePath, textLength: fullText.length }, 'Text extracted from EPUB');
+      return fullText;
+    } catch (err) {
+      // Cleanup on error
+      if (fs.existsSync(tempDir)) {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+      throw err;
     }
-    
-    const fullText = contentArray.join('\n\n');
-    logger.info({ filePath, chapters: chapters.length, textLength: fullText.length }, 'Text extracted from EPUB');
-    return fullText;
   } catch (err) {
     logger.error({ err, filePath }, 'Error extracting text from EPUB');
     throw err;

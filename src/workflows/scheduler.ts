@@ -18,18 +18,18 @@ export class PipelineScheduler {
 
   private setupDefaultSchedules() {
     // Daily video generation at 2 AM
-    this.scheduleTask('daily-pipeline', '0 2 * * *', 'Daily Video Generation', () => {
-      this.runDailyPipeline();
+    this.scheduleTask('daily-pipeline', '0 2 * * *', 'Daily Video Generation', async () => {
+      await this.runDailyPipeline();
     });
 
     // Hourly analytics update at :00 past every hour
-    this.scheduleTask('hourly-analytics', '0 * * * *', 'Hourly Analytics Update', () => {
-      this.runAnalyticsUpdate();
+    this.scheduleTask('hourly-analytics', '0 * * * *', 'Hourly Analytics Update', async () => {
+      await this.runAnalyticsUpdate();
     });
 
     // Weekly cleanup every Sunday at 3 AM
-    this.scheduleTask('weekly-cleanup', '0 3 * * 0', 'Weekly Cleanup', () => {
-      this.runCleanup();
+    this.scheduleTask('weekly-cleanup', '0 3 * * 0', 'Weekly Cleanup', async () => {
+      await this.runCleanup();
     });
   }
 
@@ -73,8 +73,8 @@ export class PipelineScheduler {
     this.isRunning = true;
 
     // Log all scheduled tasks
-    for (const [id, task] of this.tasks.entries()) {
-      logger.info({ taskId: id, status: task.status }, 'Task status');
+    for (const id of this.tasks.keys()) {
+      logger.info({ taskId: id }, 'Task registered');
     }
   }
 
@@ -120,10 +120,9 @@ export class PipelineScheduler {
     // TODO: Implement cleanup logic
   }
 
-  getScheduledTasks(): Array<{ id: string; status: string }> {
-    return Array.from(this.tasks.entries()).map(([id, task]) => ({
+  getScheduledTasks(): Array<{ id: string }> {
+    return Array.from(this.tasks.keys()).map((id) => ({
       id,
-      status: task.status,
     }));
   }
 

@@ -9,7 +9,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(path.dirname(__filename));
 
 const STORAGE_DIR = path.join(__dirname, '..', '..', 'storage', 'thumbnails');
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+// Lazy-load the OpenAI client to allow dotenv.config() to run first
+let client: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (!client) {
+    client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return client;
+}
 
 export interface ThumbnailResult {
   thumbnail_path: string;
@@ -44,7 +53,7 @@ export async function generateThumbnailPrompt(
       .replace('{BOOK_TITLE}', bookTitle)
       .replace('{CONCEPT}', mainConcept);
     
-    const response = await client.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: 'gpt-3.5-turbo',
       messages: [
         {
@@ -73,18 +82,18 @@ export async function generateThumbnailDALLE(
   try {
     logger.info({ prompt }, 'Generating thumbnail with DALL-E');
     
-    const response = await client.images.generate({
+    const response = await getOpenAIClient().images.generate({
       prompt: prompt,
       n: 1,
       size: '1024x1024',
       quality: 'hd',
     });
     
-    const imageUrl = response.data[0].url;
-    
-    if (!imageUrl) {
+    if (!response.data || !response.data[0] || !response.data[0].url) {
       throw new Error('No image URL in response');
     }
+    
+    const imageUrl = response.data[0].url;
     
     // Download and save the thumbnail
     const thumbnailPath = await downloadAndSaveThumbnail(imageUrl, videoId);
